@@ -3,6 +3,8 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { Counter } from 'k6/metrics';
+// 409 (sold out) and 429 (waiting room, rate limit) are correct answers in a flash sale, not failures.
+http.setResponseCallback(http.expectedStatuses({ min: 200, max: 299 }, 409, 429));
 const BASE = __ENV.BASE || 'http://localhost:8080';
 const reserved = new Counter('reserved'); const soldOut = new Counter('sold_out'); const limited = new Counter('limited');
 export const options = { scenarios: { flash: { executor: 'constant-vus', vus: Number(__ENV.USERS || 300), duration: __ENV.DURATION || '60s' } }, thresholds: { http_req_failed: ['rate<0.02'] } };
