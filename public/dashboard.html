@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Blinkut ops dashboard</title>
+<style>body{font:15px system-ui,sans-serif;margin:0;padding:20px;background:#fff;color:#14161a}h1{font-size:22px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:5px 8px;border-bottom:1px solid #e4e7ea;text-align:left}
+.bar{height:10px;background:#0b5d63;display:inline-block}.err{background:#c0392b}section{margin-bottom:24px}</style></head><body>
+<h1>Blinkut ops: RED metrics (last 30 minutes, UTC)</h1><p>Requests, errors and latency per service and route, refreshed every 10 s. Source: <code>/api/ops/metrics</code>.</p>
+<section><h2>Per service</h2><table id="svc"><thead><tr><th>Service</th><th>Requests</th><th>5xx</th><th>429</th><th>Avg ms</th><th>Rate</th></tr></thead><tbody></tbody></table></section>
+<section><h2>Per minute</h2><table id="min"><thead><tr><th>Minute</th><th>Service</th><th>Route</th><th>Requests</th><th>5xx</th><th>409</th><th>429</th><th>Avg ms</th></tr></thead><tbody></tbody></table></section>
+<script>
+const esc=(s)=>String(s).replace(/[&<>"]/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function load(){const {rows}=await (await fetch('/api/ops/metrics?minutes=30')).json();const by={};for(const r of rows){const s=by[r.service]??={req:0,err:0,r429:0,ms:0};s.req+=r.requests;s.err+=r.errors_5xx;s.r429+=r.status_429;s.ms+=r.avg_ms*r.requests;}
+const max=Math.max(1,...Object.values(by).map(s=>s.req));
+document.querySelector('#svc tbody').innerHTML=Object.entries(by).map(([k,s])=>`<tr><td>${esc(k)}</td><td>${s.req}</td><td>${s.err}</td><td>${s.r429}</td><td>${s.req?Math.round(s.ms/s.req):0}</td><td><span class="bar" style="width:${Math.round(200*s.req/max)}px"></span><span class="bar err" style="width:${Math.round(200*s.err/max)}px"></span></td></tr>`).join('');
+document.querySelector('#min tbody').innerHTML=rows.filter(r=>r.requests).sort((a,b)=>b.minute.localeCompare(a.minute)).slice(0,80).map(r=>`<tr><td>${esc(r.minute)}</td><td>${esc(r.service)}</td><td>${esc(r.route)}</td><td>${r.requests}</td><td>${r.errors_5xx}</td><td>${r.status_409}</td><td>${r.status_429}</td><td>${r.avg_ms}</td></tr>`).join('');}
+load();setInterval(load,10000);
+</script></body></html>

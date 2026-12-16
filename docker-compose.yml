@@ -1,0 +1,15 @@
+# One container per service, plus Redis (the broker, cache and metrics store).
+x-env: &env
+  REDIS_URL: redis://redis:6379
+  INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+  PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET}
+  DATA_DIR: /data
+services:
+  redis: { image: redis:7-alpine }
+  inventory: { build: ., command: node services/inventory.js, environment: { <<: *env, PORT: 4101 }, volumes: [inv:/data] }
+  catalog: { build: ., command: node services/catalog.js, environment: { <<: *env, PORT: 4102 }, volumes: [cat:/data] }
+  checkout: { build: ., command: node services/checkout.js, environment: { <<: *env, PORT: 4103, INVENTORY_URL: http://inventory:4101, PAYMENTS_URL: http://payments:4104 }, volumes: [chk:/data] }
+  payments: { build: ., command: node services/payments.js, environment: { <<: *env, PORT: 4104, WEBHOOK_URL: http://gateway:8080/api/payments/webhook } }
+  notifier: { build: ., command: node services/notifier.js, environment: *env, volumes: [ntf:/data] }
+  gateway: { build: ., command: node services/gateway.js, ports: ["8080:8080"], environment: { <<: *env, PORT: 8080, JWT_SECRET: ${JWT_SECRET}, INVENTORY_URL: http://inventory:4101, CATALOG_URL: http://catalog:4102, CHECKOUT_URL: http://checkout:4103 }, volumes: [gw:/data] }
+volumes: { inv: {}, cat: {}, chk: {}, ntf: {}, gw: {} }

@@ -1,0 +1,200 @@
+{
+ "openapi": "3.0.3",
+ "info": {
+  "title": "Blinkut Flash API",
+  "version": "1.0.0",
+  "description": "Gateway API. Every response has x-correlation-id. 429 responses carry Retry-After (rate limit or waiting room)."
+ },
+ "components": {
+  "securitySchemes": {
+   "bearer": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  }
+ },
+ "paths": {
+  "/api/stores/{storeId}/products": {
+   "get": {
+    "summary": "Catalog read model (cached; served from the last snapshot if the catalog is slow)",
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "products with available counts"
+     }
+    }
+   }
+  },
+  "/api/cart/reserve": {
+   "post": {
+    "summary": "Reserve stock with a TTL (409 SOLD_OUT, 429 WAITING_ROOM)",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "store_id": {
+          "type": "string"
+         },
+         "product_id": {
+          "type": "string"
+         },
+         "qty": {
+          "type": "integer"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "reservation_id, expires_at"
+     },
+     "409": {
+      "description": "Error {\"error\":{\"code\",\"message\"}}"
+     },
+     "429": {
+      "description": "Error {\"error\":{\"code\",\"message\"}}"
+     }
+    }
+   }
+  },
+  "/api/checkout": {
+   "post": {
+    "summary": "Start the saga for a reservation (Idempotency-Key header required); returns 202 PENDING_PAYMENT",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "reservation_id": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "order"
+     },
+     "409": {
+      "description": "Error {\"error\":{\"code\",\"message\"}}"
+     },
+     "422": {
+      "description": "Error {\"error\":{\"code\",\"message\"}}"
+     }
+    }
+   }
+  },
+  "/api/payments/webhook": {
+   "post": {
+    "summary": "Payment provider webhook, X-Signature: t=<unix s>,v1=<hex HMAC-SHA256(secret, \"t.body\")>",
+    "responses": {
+     "200": {
+      "description": "processed or duplicate"
+     },
+     "401": {
+      "description": "Error {\"error\":{\"code\",\"message\"}}"
+     }
+    }
+   }
+  },
+  "/api/orders/{id}": {
+   "get": {
+    "summary": "Order status: PENDING_PAYMENT, CONFIRMED or FAILED (with failure reason)",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "order"
+     },
+     "404": {
+      "description": "Error {\"error\":{\"code\",\"message\"}}"
+     }
+    }
+   }
+  },
+  "/api/ops/metrics": {
+   "get": {
+    "summary": "RED metrics per service, route and minute",
+    "responses": {
+     "200": {
+      "description": "rows"
+     }
+    }
+   }
+  },
+  "/api/ops/ask": {
+   "post": {
+    "summary": "AI ops copilot (admin)",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "answer"
+     }
+    }
+   }
+  },
+  "/api/eval/setup": {
+   "post": {
+    "summary": "Test hook (EVAL_MODE): seed a product stock and create users with tokens",
+    "responses": {
+     "201": {
+      "description": "users[{id,token}]"
+     }
+    }
+   }
+  }
+ }
+}
